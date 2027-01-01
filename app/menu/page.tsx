@@ -1,26 +1,24 @@
 'use client';
 
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Header from '@/components/Header';
 import MenuSection from '@/components/MenuSection';
-import CrowdFavourites from '@/components/CrowdFavourites';
 import Footer from '@/components/Footer';
 import BookingModal from '@/components/BookingModal';
-import Image from 'next/image';
+import PageHero, { heroActionClass } from '@/components/PageHero';
 
 function MenuContent() {
   const searchParams = useSearchParams();
-  const viewParam = searchParams.get('view') as 'restaurant' | 'banquet' | 'lunch' | null;
+  const requestedView = searchParams.get('view');
+  const initialView = requestedView === 'banquet' || requestedView === 'lunch' ? requestedView : 'restaurant';
 
+  return <MenuExperience key={initialView} initialView={initialView} />;
+}
+
+function MenuExperience({ initialView }: { initialView: 'restaurant' | 'banquet' | 'lunch' }) {
   const [bookingOpen, setBookingOpen] = useState(false);
-  const [menuView, setMenuView] = useState<'restaurant' | 'banquet' | 'lunch'>(viewParam || 'restaurant');
-
-  useEffect(() => {
-    if (viewParam) {
-      setMenuView(viewParam);
-    }
-  }, [viewParam]);
+  const [menuView, setMenuView] = useState(initialView);
 
   return (
     <>
@@ -29,29 +27,17 @@ function MenuContent() {
         onSelectMenuView={(view) => setMenuView(view)}
       />
       <main>
-        {/* Dedicated Menu Page Hero Section */}
-        <section className="relative py-20 sm:py-28 bg-charcoal overflow-hidden text-center text-white">
-          <div className="absolute inset-0 z-0">
-            <Image
-              src="/images/hero-cocktail.jpg"
-              alt="Opa Bar Menu"
-              fill
-              className="object-cover opacity-40"
-              priority
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-charcoal via-charcoal/70 to-transparent" />
-          </div>
-
-          <div className="relative z-10 max-w-4xl mx-auto px-6 space-y-4 pt-10">
-            <h1 className="text-4xl sm:text-6xl font-serif font-light tracking-wide italic text-white">
-              Menu & Gastronomy
-            </h1>
-            <div className="w-16 h-[2.5px] bg-[#c5a882] mx-auto rounded-full" />
-            <p className="text-sm sm:text-base font-light text-white/90 max-w-lg mx-auto leading-relaxed">
-              Authentic Greek recipes, Moreton Bay fresh seafood, and slow-roasted charcoal meats designed for sharing over the Brisbane River.
-            </p>
-          </div>
-        </section>
+        <PageHero
+          image="/images/greek-feast.webp"
+          alt="A table of Greek sharing plates"
+          title="Our menu"
+          text="Fresh Moreton Bay seafood, slow-roasted meats and classic Greek recipes, made for sharing."
+          action={
+            <button type="button" onClick={() => setBookingOpen(true)} className={heroActionClass}>
+              Book a table
+            </button>
+          }
+        />
 
         {/* Full Menu Section */}
         <MenuSection
@@ -60,8 +46,6 @@ function MenuContent() {
           onOpenBooking={() => setBookingOpen(true)}
         />
 
-        {/* Crowd Favourites Showcase */}
-        <CrowdFavourites />
       </main>
 
       <Footer />

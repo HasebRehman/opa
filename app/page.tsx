@@ -4,33 +4,29 @@ import React, { useState } from 'react';
 import Header from '@/components/Header';
 import Hero from '@/components/Hero';
 import AboutSection from '@/components/AboutSection';
-import MenuSection from '@/components/MenuSection';
-import FunctionsSection from '@/components/FunctionsSection';
 import CrowdFavourites from '@/components/CrowdFavourites';
+import MenuSection from '@/components/MenuSection';
+import FeastBanner from '@/components/FeastBanner';
+import FunctionsSection from '@/components/FunctionsSection';
+import VisitSection from '@/components/VisitSection';
 import Footer from '@/components/Footer';
 import BookingModal from '@/components/BookingModal';
 
 export default function Home() {
   const [bookingOpen, setBookingOpen] = useState(false);
-  const [menuView, setMenuView] = useState<'restaurant' | 'banquet' | 'lunch'>('restaurant');
+  const openBooking = () => setBookingOpen(true);
 
   return (
     <>
-      <Header
-        onOpenBooking={() => setBookingOpen(true)}
-        onSelectMenuView={(view) => setMenuView(view)}
-      />
+      <Header onOpenBooking={openBooking} />
       <main>
-        <Hero onOpenBooking={() => setBookingOpen(true)} />
+        <Hero onOpenBooking={openBooking} />
         <AboutSection />
-        <MenuSection
-          showTabs={true}
-          activeMenuView={menuView}
-          onSelectMenuView={(view) => setMenuView(view)}
-          onOpenBooking={() => setBookingOpen(true)}
-        />
-        <FunctionsSection />
         <CrowdFavourites />
+        <FeastBanner onOpenBooking={openBooking} />
+        <MenuSection showTabs onOpenBooking={openBooking} />
+        <FunctionsSection />
+        <VisitSection onOpenBooking={openBooking} />
       </main>
       <Footer />
       <BookingModal isOpen={bookingOpen} onClose={() => setBookingOpen(false)} />

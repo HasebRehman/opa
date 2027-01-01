@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
-import Link from 'next/link';
+import React, { useEffect, useState } from 'react';
+import Image from 'next/image';
+import TabBar from './TabBar';
 import { Flame, Clock, Star, Check, ChevronRight } from 'lucide-react';
 
 interface MenuSectionProps {
@@ -25,6 +26,14 @@ const MENU_CATEGORIES = [
   { id: 'banquets', label: 'Banquets' },
   { id: 'desserts', label: 'Desserts' },
 ];
+
+const CATEGORY_IMAGES: Record<string, { src: string; alt: string }> = {
+  dips: { src: '/images/img-3.webp', alt: 'Warm pita, fresh salad and tzatziki on a plate' },
+  mezze: { src: '/images/img-4.webp', alt: 'Grilled chicken souvlaki pulled off the skewer' },
+  mains: { src: '/images/lamb-shoulder.jpg', alt: 'Slow roasted lamb shoulder with lemon and potatoes' },
+  banquets: { src: '/images/greek-feast.webp', alt: 'A table of Greek sharing plates' },
+  desserts: { src: '/images/gallery/img-9.webp', alt: 'Dessert finished at the table with the Story Bridge behind' },
+};
 
 const ALL_MENU_SECTIONS: { id: string; title: string; subtitle: string; items: MenuItem[] }[] = [
   {
@@ -94,6 +103,97 @@ const LUNCH_ITEMS: MenuItem[] = [
   { name: '2-Course Express Lunch Banquet', desc: 'Choice of dip & warm pita + 12hr Slow Roasted Lamb Shoulder & Lemon Potatoes', price: '$42', tag: 'Best Value' },
 ];
 
+export function DishList({ items, className = '' }: { items: MenuItem[]; className?: string }) {
+  return (
+    <ul className={`min-w-0 ${className}`}>
+      {items.map((item) => (
+        <li key={item.name} className="flex items-center justify-between gap-6 sm:gap-10">
+          <div className="min-w-0">
+            <h3 className="text-[1.35rem] sm:text-2xl font-serif leading-tight text-charcoal">
+              {item.name}
+              {item.tag && (
+                <span className="ml-3 font-sans text-sm font-semibold text-[#8b6838] whitespace-nowrap">
+                  {item.tag}
+                </span>
+              )}
+            </h3>
+            <p className="mt-1.5 text-[15px] sm:text-base text-gray leading-relaxed text-pretty">
+              {item.desc}
+            </p>
+          </div>
+          <span className="shrink-0 text-[1.35rem] sm:text-2xl font-serif leading-tight text-[#1c6b5e]">
+            {item.price}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The whole menu on one page. */
+function FullMenu() {
+  useEffect(() => {
+    // This list renders after the page loads, so the browser misses links such as /menu#mains
+    const target = window.location.hash.slice(1);
+    const section = MENU_CATEGORIES.some(({ id }) => id === target) && document.getElementById(target);
+    if (!section) return;
+
+    // The page changes height as fonts arrive: stay lined up until it settles or the visitor scrolls
+    const observer = new ResizeObserver(() => section.scrollIntoView({ behavior: 'instant' }));
+    observer.observe(document.body);
+    const stop = () => observer.disconnect();
+    const timer = window.setTimeout(stop, 2000);
+    const inputs = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+    inputs.forEach((name) => window.addEventListener(name, stop, { passive: true }));
+    return () => {
+      stop();
+      window.clearTimeout(timer);
+      inputs.forEach((name) => window.removeEventListener(name, stop));
+    };
+  }, []);
+
+  return (
+    <div className="space-y-16 sm:space-y-24">
+      {ALL_MENU_SECTIONS.map((sec) => (
+        <React.Fragment key={sec.id}>
+          {/* One break of photos halfway down keeps the lists from running together */}
+          {sec.id === 'mains' && (
+            <div className="grid grid-cols-3 gap-3 sm:gap-6">
+              {['mezze', 'mains', 'desserts'].map((id) => (
+                <div key={id} className="relative aspect-[3/4] sm:aspect-square rounded-2xl sm:rounded-3xl overflow-hidden">
+                  <Image
+                    src={CATEGORY_IMAGES[id].src}
+                    alt={CATEGORY_IMAGES[id].alt}
+                    fill
+                    sizes="(min-width: 1280px) 400px, 33vw"
+                    className="object-cover"
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+          <section
+            id={sec.id}
+            aria-labelledby={`${sec.id}-title`}
+            className="scroll-mt-28"
+          >
+            <h2
+              id={`${sec.id}-title`}
+              className="text-center text-[2.25rem] sm:text-5xl font-serif leading-[1.05] text-charcoal"
+            >
+              {sec.title}
+            </h2>
+            <DishList
+              items={sec.items}
+              className="mt-8 sm:mt-12 grid lg:grid-cols-2 items-start gap-x-20 xl:gap-x-28 gap-y-7 sm:gap-y-10"
+            />
+          </section>
+        </React.Fragment>
+      ))}
+    </div>
+  );
+}
+
 export default function MenuSection({
   activeMenuView = 'restaurant',
   onSelectMenuView,
@@ -102,150 +202,50 @@ export default function MenuSection({
 }: MenuSectionProps) {
   const [activeTab, setActiveTab] = useState('dips');
   const currentView = activeMenuView;
+  const isFullMenu = currentView === 'restaurant' && !showTabs;
 
   const currentTabSection = ALL_MENU_SECTIONS.find((sec) => sec.id === activeTab) || ALL_MENU_SECTIONS[0];
 
   return (
-    <section id="menu" className="bg-white py-12 sm:py-20 border-t border-gray-100">
-      <div className="max-w-4xl mx-auto px-6 sm:px-8">
+    <section id="menu" className="bg-white scroll-mt-16 py-16 sm:py-24">
+      <div className={`${currentView === 'restaurant' ? 'max-w-7xl' : 'max-w-4xl'} mx-auto px-5 sm:px-8`}>
         
-        {/* Main Section Header */}
-        <div className="text-center space-y-3 mb-14">
-          <h2 className="text-3xl sm:text-5xl font-serif text-charcoal italic font-normal">
-            {currentView === 'banquet'
-              ? 'First In Greek Feast Banquet $64'
-              : currentView === 'lunch'
-              ? 'Lunch Specials'
-              : 'Our Menu'}
-          </h2>
-
-          <div className="w-16 h-[2.5px] bg-[#c5a882] mx-auto rounded-full" />
-
-          <p className="text-gray-600 text-xs sm:text-sm font-light max-w-md mx-auto leading-relaxed">
-            Fresh Moreton Bay seafood, slow-braised meats, and classic Greek recipes designed for sharing.
-          </p>
-        </div>
+        {/* The full menu page already has its title in the photo above */}
+        {!isFullMenu && (
+          <div className="text-center space-y-4 mb-8 sm:mb-10">
+            <h2 className="font-serif text-charcoal font-normal text-[2.75rem] sm:text-6xl leading-[1.05]">
+              {currentView === 'banquet'
+                ? 'First In Greek Feast Banquet $64'
+                : currentView === 'lunch'
+                ? 'Lunch Specials'
+                : 'Our Menu'}
+            </h2>
+            <p className="text-gray text-lg max-w-xl mx-auto leading-relaxed text-balance">
+              Fresh Moreton Bay seafood, slow-braised meats, and classic Greek recipes designed for sharing.
+            </p>
+          </div>
+        )}
 
         {/* RESTAURANT MENU VIEW */}
-        {currentView === 'restaurant' && (
-          <div className="space-y-12 animate-fade-in-up">
-            
-            {/* IF TABBED MODE (Home Page) */}
-            {showTabs ? (
-              <div className="space-y-10">
-                {/* Category Tabs Bar — Single Scrollable Row on Mobile with Edge Indicators */}
-                <div className="relative">
-                  <div className="flex flex-nowrap overflow-x-auto no-scrollbar sm:justify-center gap-2.5 sm:gap-3 pb-3 mb-8 -mx-2 px-2 scroll-smooth">
-                    {MENU_CATEGORIES.map((cat) => (
-                      <button
-                        key={cat.id}
-                        onClick={() => setActiveTab(cat.id)}
-                        className={`shrink-0 px-5 py-3 rounded-full text-xs font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap min-h-[44px] ${
-                          activeTab === cat.id
-                            ? 'bg-mint text-charcoal shadow-md scale-105 font-bold'
-                            : 'bg-gray-100 text-charcoal hover:bg-mint/15 hover:text-mint'
-                        }`}
-                      >
-                        {cat.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+        {isFullMenu && <FullMenu />}
+        {currentView === 'restaurant' && showTabs && (
+          <div className="animate-fade-in-up">
+            <TabBar tabs={MENU_CATEGORIES} activeId={activeTab} onSelect={setActiveTab} />
 
-                {/* Active Tab Dishes List */}
-                <div className="space-y-0 divide-y divide-gray-100 border-t border-b border-gray-100">
-                  {currentTabSection.items.map((item, idx) => (
-                    <div
-                      key={idx}
-                      className="flex items-center justify-between py-5 gap-4 sm:gap-6 group hover:bg-mint/5 px-3 sm:px-4 rounded-xl transition-colors cursor-pointer min-h-[44px]"
-                    >
-                      <div className="flex-1 space-y-1 min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="text-base sm:text-xl font-serif font-semibold text-charcoal group-hover:text-mint transition-colors">
-                            {item.name}
-                          </h3>
-                          {item.tag && (
-                            <span className="text-[10px] uppercase font-bold text-[#8b6838] bg-[#8b6838]/10 border border-[#8b6838]/30 px-2 py-0.5 rounded-md shrink-0 inline-block">
-                              {item.tag}
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-xs sm:text-sm text-gray-500 font-light leading-relaxed">
-                          {item.desc}
-                        </p>
-                      </div>
-
-                      <div className="shrink-0 text-right">
-                        <span className="text-xl sm:text-2xl font-serif font-bold text-mint block">
-                          {item.price}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Link to Full Menu Page */}
-                <div className="text-center pt-4">
-                  <Link
-                    href="/menu"
-                    className="inline-flex items-center gap-2 bg-charcoal hover:bg-mint text-white hover:text-charcoal text-xs font-bold uppercase tracking-widest px-8 py-3.5 rounded-xl shadow-md transition-colors cursor-pointer min-h-[44px]"
-                  >
-                    <span>View Full Restaurant Menu</span>
-                    <ChevronRight className="w-4 h-4" />
-                  </Link>
-                </div>
+            {/* On desktop the photo stays in view while the dishes scroll past it */}
+            <div className="mt-8 sm:mt-12 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-16 items-start">
+              <div className="lg:col-span-5 relative lg:sticky lg:top-28 aspect-[4/3] lg:aspect-auto lg:h-[min(30rem,calc(100svh-9rem))] rounded-3xl overflow-hidden">
+                <Image
+                  key={activeTab}
+                  src={CATEGORY_IMAGES[activeTab].src}
+                  alt={CATEGORY_IMAGES[activeTab].alt}
+                  fill
+                  sizes="(min-width: 1024px) 500px, 100vw"
+                  className="object-cover"
+                />
               </div>
-            ) : (
-              /* IF FULL STACKED MODE (Dedicated Menu Page) */
-              <div className="space-y-16">
-                {ALL_MENU_SECTIONS.map((sec) => (
-                  <div key={sec.id} className="space-y-6">
-                    {/* Section Header */}
-                    <div className="border-b border-[#8b6838]/30 pb-3 text-left">
-                      <h3 className="text-2xl sm:text-4xl font-serif font-bold text-charcoal tracking-wide">
-                        {sec.title}
-                      </h3>
-                      <p className="text-xs sm:text-sm text-gray-500 font-light mt-1">
-                        {sec.subtitle}
-                      </p>
-                    </div>
-
-                    {/* Section Items List */}
-                    <div className="space-y-0 divide-y divide-gray-100">
-                      {sec.items.map((item, idx) => (
-                        <div
-                          key={idx}
-                          className="flex items-center justify-between py-5 gap-6 group hover:bg-mint/5 px-4 rounded-xl transition-colors cursor-pointer min-h-[44px]"
-                        >
-                          <div className="flex-1 space-y-1">
-                            <div className="flex items-center gap-2">
-                              <h3 className="text-base sm:text-xl font-serif font-semibold text-charcoal group-hover:text-mint transition-colors">
-                                {item.name}
-                              </h3>
-                              {item.tag && (
-                                <span className="text-[10px] uppercase font-bold text-[#8b6838] bg-[#8b6838]/10 border border-[#8b6838]/30 px-2 py-0.5 rounded-md">
-                                  {item.tag}
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-xs sm:text-sm text-gray-500 font-light leading-relaxed">
-                              {item.desc}
-                            </p>
-                          </div>
-
-                          <div className="shrink-0 text-right">
-                            <span className="text-xl sm:text-2xl font-serif font-bold text-mint block">
-                              {item.price}
-                            </span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
+              <DishList items={currentTabSection.items} className="lg:col-span-7 space-y-6 lg:space-y-12" />
+            </div>
           </div>
         )}
 
@@ -268,7 +268,7 @@ export default function MenuSection({
                 </div>
 
                 <div className="text-left sm:text-right shrink-0">
-                  <span className="text-3xl sm:text-5xl font-serif font-bold text-mint block">
+                  <span className="text-3xl sm:text-5xl font-serif font-bold text-[#1c6b5e] block">
                     $64
                   </span>
                   <span className="text-xs font-semibold text-gray-500 uppercase">per guest</span>
@@ -363,7 +363,7 @@ export default function MenuSection({
                   </div>
 
                   <div className="shrink-0 text-right">
-                    <span className="text-xl sm:text-2xl font-serif font-bold text-mint block">
+                    <span className="text-xl sm:text-2xl font-serif font-bold text-[#1c6b5e] block">
                       {item.price}
                     </span>
                   </div>
@@ -386,23 +386,19 @@ export default function MenuSection({
         )}
 
         {/* Bottom Callout */}
-        <div className="mt-16 p-6 rounded-2xl bg-gray-50 border border-gray-200 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="space-y-1 text-center sm:text-left">
-            <span className="text-xs uppercase font-bold text-[#1c6b5e] tracking-wider block">
-              DIETARY OPTIONS AVAILABLE
-            </span>
-            <p className="text-xs text-charcoal font-medium">
-              Gluten Free (GF), Dairy Free (DF) & Vegetarian (V) dishes clearly catered across all menus.
+        <div className="mt-14 sm:mt-16 p-6 sm:px-10 sm:py-8 rounded-3xl bg-coral-light text-charcoal flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
+          <div>
+            <p className="text-2xl sm:text-[1.7rem] font-serif leading-tight">Dietary options available</p>
+            <p className="mt-2 text-base leading-relaxed text-pretty">
+              Gluten free, dairy free and vegetarian dishes across all menus.
             </p>
           </div>
-
           <button
             type="button"
             onClick={onOpenBooking}
-            className="bg-mint hover:bg-mint-dark text-charcoal font-bold text-xs uppercase tracking-widest px-6 py-3 rounded-xl transition-colors shrink-0 cursor-pointer flex items-center gap-1.5 shadow-md min-h-[44px]"
+            className="shrink-0 bg-charcoal hover:bg-black text-white font-semibold text-[15px] px-6 rounded-full transition-colors cursor-pointer min-h-[48px]"
           >
-            <span>Book a Table</span>
-            <ChevronRight className="w-4 h-4 text-charcoal" />
+            Book a table
           </button>
         </div>
 

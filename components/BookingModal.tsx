@@ -1,27 +1,24 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import Image from 'next/image';
 import {
-  X,
   CheckCircle2,
-  Users,
-  Calendar as CalendarIcon,
   Clock,
-  User,
+  MapPin,
   Phone,
-  Mail,
-  MessageSquare,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Check,
-  Compass,
+  X,
 } from 'lucide-react';
+import { DateField, SelectField, fieldClass, formatDate, labelClass } from './formFields';
+import { useLocalToday } from './localDate';
+import { PHONE } from './siteInfo';
 
 interface BookingModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
+
+type FieldName = 'guests' | 'date' | 'time' | 'area';
 
 const GUEST_OPTIONS = [
   { value: 1, label: '1 Guest' },
@@ -59,16 +56,12 @@ const AREA_OPTIONS = [
   { value: 'Cocktail Bar Lounge', label: 'Cocktail Bar Lounge', sub: 'Intimate marble bar & lounge seating' },
 ];
 
-const MONTH_NAMES = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December'
-];
-
 export default function BookingModal({ isOpen, onClose }: BookingModalProps) {
   const [step, setStep] = useState<1 | 2>(1);
   const [guests, setGuests] = useState(2);
-  const todayStr = new Date().toISOString().split('T')[0];
-  const [date, setDate] = useState(todayStr);
+  const todayStr = useLocalToday();
+  const [pickedDate, setDate] = useState('');
+  const date = pickedDate || todayStr;
   const [time, setTime] = useState('19:00');
   const [area, setArea] = useState('Riverside Terrace');
 
@@ -77,67 +70,64 @@ export default function BookingModal({ isOpen, onClose }: BookingModalProps) {
   const [email, setEmail] = useState('');
   const [notes, setNotes] = useState('');
 
-  // Dropdowns active state
-  const [openDropdown, setOpenDropdown] = useState<'guests' | 'date' | 'time' | 'area' | null>(null);
+  const [openField, setOpenField] = useState<FieldName | null>(null);
 
-  // Calendar State
-  const today = new Date();
-  const [calYear, setCalYear] = useState(today.getFullYear());
-  const [calMonth, setCalMonth] = useState(today.getMonth());
-
-  const modalRef = useRef<HTMLDivElement>(null);
-
-  // Close active dropdown if user clicks outside of dropdown container inside modal
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  const openFieldRef = useRef(openField);
   useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (modalRef.current && !modalRef.current.contains(e.target as Node)) {
-        setOpenDropdown(null);
+    onCloseRef.current = onClose;
+    openFieldRef.current = openField;
+  });
+
+  // While open: lock page scroll, keep Tab inside, Escape closes the dropdown first, then the dialog
+  useEffect(() => {
+    if (!isOpen) return;
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    dialogRef.current?.focus();
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (openFieldRef.current) setOpenField(null);
+        else onCloseRef.current();
+      }
+      if (e.key !== 'Tab' || !dialogRef.current) return;
+      const items = dialogRef.current.querySelectorAll<HTMLElement>(
+        'a[href], button:not(:disabled), input, textarea'
+      );
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      if (e.shiftKey && (active === first || active === dialogRef.current)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus();
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+    const onMouseDown = (e: MouseEvent) => {
+      if (!(e.target as HTMLElement).closest('[data-field]')) setOpenField(null);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('mousedown', onMouseDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('mousedown', onMouseDown);
+      previousFocus?.focus();
+    };
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
-  // Date Display Formatter
-  const formatDateDisplay = (dateStr: string) => {
-    if (!dateStr) return '';
-    const [y, m, d] = dateStr.split('-');
-    return `${d}/${m}/${y}`;
-  };
-
-  // Calendar calculation
-  const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
-  const firstDayIndex = new Date(calYear, calMonth, 1).getDay();
-
-  const handlePrevMonth = () => {
-    if (calMonth === 0) {
-      setCalMonth(11);
-      setCalYear(calYear - 1);
-    } else {
-      setCalMonth(calMonth - 1);
-    }
-  };
-
-  const handleNextMonth = () => {
-    if (calMonth === 11) {
-      setCalMonth(0);
-      setCalYear(calYear + 1);
-    } else {
-      setCalMonth(calMonth + 1);
-    }
-  };
-
-  const handleSelectDay = (dayNum: number) => {
-    const mm = String(calMonth + 1).padStart(2, '0');
-    const dd = String(dayNum).padStart(2, '0');
-    setDate(`${calYear}-${mm}-${dd}`);
-    setOpenDropdown(null);
-  };
+  const toggle = (field: FieldName) => setOpenField(openField === field ? null : field);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setOpenField(null);
     setStep(2);
   };
 
@@ -147,341 +137,226 @@ export default function BookingModal({ isOpen, onClose }: BookingModalProps) {
     setPhone('');
     setEmail('');
     setNotes('');
-    setOpenDropdown(null);
     onClose();
   };
 
+  const summary = [
+    ['Name', name],
+    ['Date', formatDate(date)],
+    ['Time', TIME_OPTIONS.find((t) => t.value === time)?.label ?? time],
+    ['Guests', GUEST_OPTIONS.find((g) => g.value === guests)?.label ?? String(guests)],
+    ['Seating', area],
+  ];
+
   return (
-    <div
-      className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) {
-          onClose();
-        }
-      }}
-    >
+    <div className="fixed inset-0 z-[70] overflow-y-auto bg-[#0b1a28]/80 backdrop-blur-sm">
       <div
-        ref={modalRef}
-        className="bg-white rounded-3xl w-full max-w-lg relative shadow-2xl overflow-visible border border-gray-100 my-auto flex flex-col transition-all"
+        className="md:min-h-full flex items-center justify-center md:p-6"
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
       >
-        {/* Header bar */}
-        <div className="bg-gradient-to-r from-mint to-[#4fa89a] px-6 py-5 flex items-center justify-between rounded-t-3xl shadow-sm">
-          <div>
-            <h3 className="text-white font-serif text-2xl tracking-wide font-light">Book a Table</h3>
-            <p className="text-xs text-white/85 font-light">Opa Bar + Mezze • Brisbane Riverfront</p>
+        <div
+          ref={dialogRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="booking-title"
+          tabIndex={-1}
+          // Phones: a full screen with the button always in reach. From md: a card with a photo beside the form.
+          className="relative w-full h-dvh md:h-auto md:max-w-4xl bg-white text-charcoal md:rounded-3xl md:shadow-2xl outline-none flex flex-col md:grid md:grid-cols-[5fr_7fr] max-md:animate-sheet-in"
+        >
+          {/* Title, over a photo from md up */}
+          <div className="relative shrink-0 overflow-hidden md:rounded-l-3xl md:bg-[#0b1a28] md:text-white flex flex-col justify-end px-5 sm:px-8 pt-5 pb-3 md:p-8 md:min-h-[560px]">
+            <Image
+              src="/images/gallery/img-10.webp"
+              alt=""
+              fill
+              sizes="380px"
+              className="hidden md:block object-cover"
+            />
+            <div className="hidden md:block absolute inset-0 bg-gradient-to-t from-[#0b1a28] via-[#0b1a28]/60 to-[#0b1a28]/20" />
+            <div className="relative">
+              <h2 id="booking-title" className="text-[2rem] md:text-5xl font-serif leading-[1.1] md:leading-[1.05] pr-12 md:pr-0">
+                {step === 1 ? 'Book a table' : 'Booking confirmed'}
+              </h2>
+              <ul className="hidden md:block mt-6 space-y-3 text-[15px]">
+                <li className="flex gap-3">
+                  <MapPin className="w-5 h-5 shrink-0 text-mint" />
+                  Riverside Centre, 123 Eagle Street, Brisbane
+                </li>
+                <li className="flex gap-3">
+                  <Clock className="w-5 h-5 shrink-0 text-mint" />
+                  Open 7 days, 11:00am until late
+                </li>
+                <li className="flex gap-3">
+                  <Phone className="w-5 h-5 shrink-0 text-mint" />
+                  <a href={PHONE.href} className="hover:text-mint-light transition-colors">
+                    {PHONE.label}
+                  </a>
+                </li>
+              </ul>
+            </div>
           </div>
+
           <button
             type="button"
             onClick={onClose}
-            className="text-white/80 hover:text-white hover:bg-white/20 p-2 rounded-full transition-all cursor-pointer"
             aria-label="Close modal"
+            className="absolute top-4 right-2.5 sm:right-5 md:right-4 z-10 w-11 h-11 flex items-center justify-center hover:text-[#1c6b5e] transition-colors cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-6 h-6" />
           </button>
-        </div>
 
-        {step === 1 ? (
-          <form onSubmit={handleSubmit} className="p-6 space-y-5">
-            {/* GUESTS & DATE CUSTOM DROPDOWNS ROW */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              
-              {/* GUESTS DROPDOWN */}
-              <div className="relative space-y-1">
-                <label className="text-[10px] uppercase font-bold text-gray tracking-wider flex items-center gap-1.5 cursor-pointer">
-                  <Users className="w-3.5 h-3.5 text-mint" />
-                  Guests
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setOpenDropdown(openDropdown === 'guests' ? null : 'guests')}
-                  className="w-full bg-white text-charcoal rounded-xl px-3.5 py-2.5 text-xs font-semibold border border-gray-200 focus:border-mint focus:outline-none flex items-center justify-between cursor-pointer hover:border-mint transition-colors shadow-xs"
-                >
-                  <span>{GUEST_OPTIONS.find((g) => g.value === guests)?.label || `${guests} Guests`}</span>
-                  <ChevronDown className={`w-3.5 h-3.5 text-gray transition-transform duration-200 ${openDropdown === 'guests' ? 'rotate-180 text-mint' : ''}`} />
-                </button>
-
-                {/* Guests Popover */}
-                {openDropdown === 'guests' && (
-                  <div className="absolute left-0 top-full mt-1 w-full bg-white rounded-2xl shadow-2xl border border-gray-100 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150 max-h-56 overflow-y-auto no-scrollbar">
-                    {GUEST_OPTIONS.map((option) => (
-                      <button
-                        key={option.value}
-                        type="button"
-                        onClick={() => {
-                          setGuests(option.value);
-                          setOpenDropdown(null);
-                        }}
-                        className={`w-full px-4 py-2 text-xs text-left font-medium flex items-center justify-between hover:bg-mint/10 hover:text-mint transition-colors cursor-pointer ${
-                          guests === option.value ? 'bg-mint/15 text-mint font-bold' : 'text-charcoal'
-                        }`}
-                      >
-                        <span>{option.label}</span>
-                        {guests === option.value && <Check className="w-3.5 h-3.5 text-mint" />}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* DATE CALENDAR DROPDOWN */}
-              <div className="relative space-y-1">
-                <label className="text-[10px] uppercase font-bold text-gray tracking-wider flex items-center gap-1.5 cursor-pointer">
-                  <CalendarIcon className="w-3.5 h-3.5 text-mint" />
-                  Date
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setOpenDropdown(openDropdown === 'date' ? null : 'date')}
-                  className="w-full bg-white text-charcoal rounded-xl px-3.5 py-2.5 text-xs font-semibold border border-gray-200 focus:border-mint focus:outline-none flex items-center justify-between cursor-pointer hover:border-mint transition-colors shadow-xs"
-                >
-                  <span>{formatDateDisplay(date)}</span>
-                  <CalendarIcon className="w-3.5 h-3.5 text-gray" />
-                </button>
-
-                {/* Calendar Popover */}
-                {openDropdown === 'date' && (
-                  <div className="absolute right-0 sm:left-0 top-full mt-1 w-72 bg-white rounded-2xl shadow-2xl border border-gray-100 p-4 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
-                    {/* Month Nav Header */}
-                    <div className="flex items-center justify-between mb-3 border-b border-gray-100 pb-2">
-                      <button
-                        type="button"
-                        onClick={handlePrevMonth}
-                        className="p-1 rounded-lg hover:bg-gray-100 text-charcoal transition-colors cursor-pointer"
-                      >
-                        <ChevronLeft className="w-4 h-4" />
-                      </button>
-                      <span className="text-xs font-bold text-charcoal">
-                        {MONTH_NAMES[calMonth]} {calYear}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={handleNextMonth}
-                        className="p-1 rounded-lg hover:bg-gray-100 text-charcoal transition-colors cursor-pointer"
-                      >
-                        <ChevronRight className="w-4 h-4" />
-                      </button>
-                    </div>
-
-                    {/* Day Names */}
-                    <div className="grid grid-cols-7 text-center text-[10px] font-bold text-gray mb-1">
-                      <span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span>
-                    </div>
-
-                    {/* Days Grid */}
-                    <div className="grid grid-cols-7 gap-1 text-center text-xs">
-                      {[...Array(firstDayIndex)].map((_, i) => (
-                        <div key={`pad-${i}`} />
-                      ))}
-
-                      {[...Array(daysInMonth)].map((_, i) => {
-                        const dayNum = i + 1;
-                        const mm = String(calMonth + 1).padStart(2, '0');
-                        const dd = String(dayNum).padStart(2, '0');
-                        const checkStr = `${calYear}-${mm}-${dd}`;
-                        const isSelected = date === checkStr;
-                        const isToday = todayStr === checkStr;
-
-                        return (
-                          <button
-                            key={dayNum}
-                            type="button"
-                            onClick={() => handleSelectDay(dayNum)}
-                            className={`h-7 w-7 rounded-lg text-xs font-medium flex items-center justify-center transition-all cursor-pointer mx-auto ${
-                              isSelected
-                                ? 'bg-mint text-white font-bold shadow-md'
-                                : isToday
-                                ? 'border border-mint text-mint font-bold'
-                                : 'text-charcoal hover:bg-mint/15 hover:text-mint'
-                            }`}
-                          >
-                            {dayNum}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* TIME & SEATING AREA DROPDOWNS ROW */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {/* TIME DROPDOWN */}
-              <div className="relative space-y-1">
-                <label className="text-[10px] uppercase font-bold text-gray tracking-wider flex items-center gap-1.5 cursor-pointer">
-                  <Clock className="w-3.5 h-3.5 text-mint" />
-                  Time
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setOpenDropdown(openDropdown === 'time' ? null : 'time')}
-                  className="w-full bg-white text-charcoal rounded-xl px-3.5 py-2.5 text-xs font-semibold border border-gray-200 focus:border-mint focus:outline-none flex items-center justify-between cursor-pointer hover:border-mint transition-colors shadow-xs"
-                >
-                  <span className="truncate">{TIME_OPTIONS.find((t) => t.value === time)?.label || time}</span>
-                  <ChevronDown className={`w-3.5 h-3.5 text-gray transition-transform duration-200 shrink-0 ${openDropdown === 'time' ? 'rotate-180 text-mint' : ''}`} />
-                </button>
-
-                {/* Time Popover */}
-                {openDropdown === 'time' && (
-                  <div className="absolute left-0 top-full mt-1 w-full bg-white rounded-2xl shadow-2xl border border-gray-100 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150 max-h-56 overflow-y-auto no-scrollbar">
-                    {TIME_OPTIONS.map((option) => (
-                      <button
-                        key={option.value}
-                        type="button"
-                        onClick={() => {
-                          setTime(option.value);
-                          setOpenDropdown(null);
-                        }}
-                        className={`w-full px-4 py-2 text-xs text-left font-medium flex items-center justify-between hover:bg-mint/10 hover:text-mint transition-colors cursor-pointer ${
-                          time === option.value ? 'bg-mint/15 text-mint font-bold' : 'text-charcoal'
-                        }`}
-                      >
-                        <span>{option.label}</span>
-                        {time === option.value && <Check className="w-3.5 h-3.5 text-mint" />}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* SEATING AREA DROPDOWN */}
-              <div className="relative space-y-1">
-                <label className="text-[10px] uppercase font-bold text-gray tracking-wider flex items-center gap-1.5 cursor-pointer">
-                  <Compass className="w-3.5 h-3.5 text-mint" />
-                  Seating Area
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setOpenDropdown(openDropdown === 'area' ? null : 'area')}
-                  className="w-full bg-white text-charcoal rounded-xl px-3.5 py-2.5 text-xs font-semibold border border-gray-200 focus:border-mint focus:outline-none flex items-center justify-between cursor-pointer hover:border-mint transition-colors shadow-xs"
-                >
-                  <span className="truncate">{area}</span>
-                  <ChevronDown className={`w-3.5 h-3.5 text-gray transition-transform duration-200 shrink-0 ${openDropdown === 'area' ? 'rotate-180 text-mint' : ''}`} />
-                </button>
-
-                {/* Seating Area Popover */}
-                {openDropdown === 'area' && (
-                  <div className="absolute right-0 top-full mt-1 w-72 bg-white rounded-2xl shadow-2xl border border-gray-100 p-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150 max-h-56 overflow-y-auto no-scrollbar">
-                    {AREA_OPTIONS.map((option) => (
-                      <button
-                        key={option.value}
-                        type="button"
-                        onClick={() => {
-                          setArea(option.value);
-                          setOpenDropdown(null);
-                        }}
-                        className={`w-full p-2.5 rounded-xl text-left transition-all cursor-pointer flex items-start justify-between ${
-                          area === option.value
-                            ? 'bg-mint/15 border border-mint/30 text-mint font-bold'
-                            : 'hover:bg-gray-50 text-charcoal'
-                        }`}
-                      >
-                        <div>
-                          <span className="text-xs font-semibold block">{option.label}</span>
-                          <span className="text-[10px] text-gray-500 font-normal block mt-0.5">{option.sub}</span>
-                        </div>
-                        {area === option.value && <Check className="w-3.5 h-3.5 text-mint shrink-0 mt-0.5" />}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* FULL NAME INPUT */}
-            <div className="space-y-1">
-              <label className="text-[10px] uppercase font-bold text-gray tracking-wider flex items-center gap-1.5 cursor-pointer">
-                <User className="w-3.5 h-3.5 text-mint" />
-                Full Name
-              </label>
-              <input
-                type="text"
-                required
-                placeholder="Your name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs text-charcoal focus:border-mint focus:ring-2 focus:ring-mint focus:outline-none transition-colors shadow-xs min-h-[44px]"
+          {step === 1 ? (
+            <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col md:p-8 md:pt-16">
+              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain md:overflow-visible px-5 sm:px-8 md:px-0 pt-3 pb-4 md:p-0 grid grid-cols-2 content-start gap-x-3 sm:gap-x-4 gap-y-4">
+              <SelectField
+                id="booking-guests"
+                label="Guests"
+                value={guests}
+                options={GUEST_OPTIONS}
+                open={openField === 'guests'}
+                onToggle={() => toggle('guests')}
+                onSelect={(value) => {
+                  setGuests(value);
+                  setOpenField(null);
+                }}
+                popoverSide="left-0 w-64 max-w-[80vw]"
               />
-            </div>
 
-            {/* PHONE & EMAIL INPUTS ROW */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1">
-                <label className="text-[10px] uppercase font-bold text-gray tracking-wider flex items-center gap-1.5 cursor-pointer">
-                  <Phone className="w-3.5 h-3.5 text-mint" />
+              <DateField
+                id="booking-date"
+                label="Date"
+                value={date}
+                today={todayStr}
+                open={openField === 'date'}
+                onToggle={() => toggle('date')}
+                onSelect={(value) => {
+                  setDate(value);
+                  setOpenField(null);
+                }}
+              />
+
+              <SelectField
+                id="booking-time"
+                label="Time"
+                value={time}
+                options={TIME_OPTIONS}
+                open={openField === 'time'}
+                onToggle={() => toggle('time')}
+                onSelect={(value) => {
+                  setTime(value);
+                  setOpenField(null);
+                }}
+                className="col-span-2 sm:col-span-1"
+              />
+              <SelectField
+                id="booking-area"
+                label="Seating area"
+                value={area}
+                options={AREA_OPTIONS}
+                open={openField === 'area'}
+                onToggle={() => toggle('area')}
+                onSelect={(value) => {
+                  setArea(value);
+                  setOpenField(null);
+                }}
+                popoverSide="right-0 w-full sm:w-80"
+                className="col-span-2 sm:col-span-1"
+              />
+
+              <div className="col-span-2">
+                <label htmlFor="booking-name" className={labelClass}>
+                  Full name
+                </label>
+                <input
+                  id="booking-name"
+                  type="text"
+                  required
+                  autoComplete="name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className={fieldClass}
+                />
+              </div>
+              <div className="col-span-2 sm:col-span-1">
+                <label htmlFor="booking-phone" className={labelClass}>
                   Phone
                 </label>
                 <input
+                  id="booking-phone"
                   type="tel"
                   required
+                  autoComplete="tel"
                   placeholder="04xx xxx xxx"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  className="w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs text-charcoal focus:border-mint focus:ring-2 focus:ring-mint focus:outline-none transition-colors shadow-xs min-h-[44px]"
+                  className={fieldClass}
                 />
               </div>
-              <div className="space-y-1">
-                <label className="text-[10px] uppercase font-bold text-gray tracking-wider flex items-center gap-1.5 cursor-pointer">
-                  <Mail className="w-3.5 h-3.5 text-mint" />
+              <div className="col-span-2 sm:col-span-1">
+                <label htmlFor="booking-email" className={labelClass}>
                   Email
                 </label>
                 <input
+                  id="booking-email"
                   type="email"
                   required
+                  autoComplete="email"
                   placeholder="you@email.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs text-charcoal focus:border-mint focus:ring-2 focus:ring-mint focus:outline-none transition-colors shadow-xs min-h-[44px]"
+                  className={fieldClass}
                 />
               </div>
-            </div>
+              <div className="col-span-2">
+                <label htmlFor="booking-notes" className={labelClass}>
+                  Special requests <span className="font-normal text-gray">(optional)</span>
+                </label>
+                <textarea
+                  id="booking-notes"
+                  rows={2}
+                  placeholder="Allergies, a birthday, a high chair"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  className={`${fieldClass} py-2.5 resize-none block`}
+                />
+              </div>
+              </div>
 
-            {/* SPECIAL REQUESTS */}
-            <div className="space-y-1">
-              <label className="text-[10px] uppercase font-bold text-gray tracking-wider flex items-center gap-1.5 cursor-pointer">
-                <MessageSquare className="w-3.5 h-3.5 text-mint" />
-                Special Requests
-              </label>
-              <textarea
-                rows={2}
-                placeholder="Dietary requirements, occasion, seating preference..."
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                className="w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs text-charcoal focus:border-mint focus:ring-2 focus:ring-mint focus:outline-none transition-colors resize-none shadow-xs"
-              />
+              <div className="shrink-0 px-5 sm:px-8 md:px-0 pt-3 pb-5 md:pt-5 md:pb-0">
+                <button
+                  type="submit"
+                  className="w-full bg-charcoal hover:bg-black text-white font-semibold text-base min-h-[52px] rounded-full transition-colors cursor-pointer"
+                >
+                  Confirm booking
+                </button>
+              </div>
+            </form>
+          ) : (
+            <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-8 pt-4 pb-5 md:p-8 md:pt-16 flex flex-col md:justify-center">
+              <CheckCircle2 className="shrink-0 w-12 h-12 text-[#1c6b5e]" />
+              <dl className="mt-4">
+                {summary.map(([label, value]) => (
+                  <div key={label} className="py-2.5 flex justify-between gap-6 text-base">
+                    <dt className="text-gray">{label}</dt>
+                    <dd className="font-semibold text-right break-words min-w-0">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="mt-5 text-[15px] text-gray break-words">
+                A confirmation email has been dispatched to <strong className="text-charcoal">{email}</strong>.
+              </p>
+              <button
+                type="button"
+                onClick={handleDone}
+                className="mt-auto md:mt-6 shrink-0 bg-charcoal hover:bg-black text-white font-semibold text-base min-h-[52px] rounded-full transition-colors cursor-pointer"
+              >
+                Done
+              </button>
             </div>
-
-            {/* SUBMIT BUTTON (High-Contrast text-charcoal on bg-mint & min-h-[44px]) */}
-            <button
-              type="submit"
-              className="w-full bg-mint hover:bg-mint-dark text-charcoal font-bold uppercase tracking-widest py-3.5 rounded-xl text-xs transition-all shadow-md hover:shadow-lg cursor-pointer transform active:scale-[0.99] min-h-[44px] flex items-center justify-center whitespace-nowrap"
-            >
-              Confirm Booking
-            </button>
-          </form>
-        ) : (
-          <div className="p-8 text-center space-y-5 animate-in fade-in duration-200">
-            <div className="w-16 h-16 rounded-full bg-mint/15 text-mint mx-auto flex items-center justify-center shadow-inner">
-              <CheckCircle2 className="w-9 h-9 text-mint" />
-            </div>
-            <h4 className="text-2xl font-serif text-charcoal font-light">Booking Confirmed</h4>
-            <div className="bg-gray-50 p-4 rounded-2xl space-y-1 text-left border border-gray-100 text-xs text-charcoal">
-              <p><strong>Guest:</strong> {name}</p>
-              <p><strong>Date & Time:</strong> {formatDateDisplay(date)} at {TIME_OPTIONS.find((t) => t.value === time)?.label || time}</p>
-              <p><strong>Guests:</strong> {guests} {guests === 1 ? 'Guest' : 'Guests'}</p>
-              <p><strong>Area:</strong> {area}</p>
-            </div>
-            <p className="text-xs text-gray-500">
-              A confirmation email has been dispatched to <strong>{email}</strong>.
-            </p>
-            <button
-              onClick={handleDone}
-              className="bg-mint hover:bg-mint-dark text-charcoal font-bold uppercase tracking-widest px-8 py-3 rounded-xl text-xs transition-all shadow-md cursor-pointer hover:shadow-lg min-h-[44px]"
-            >
-              Done
-            </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );

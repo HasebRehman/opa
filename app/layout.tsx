@@ -1,16 +1,18 @@
 import type { Metadata, Viewport } from "next";
-import { Playfair_Display, Plus_Jakarta_Sans } from "next/font/google";
+import { DM_Sans, DM_Serif_Display } from "next/font/google";
 import "./globals.css";
 
-const playfair = Playfair_Display({
+const headingFont = DM_Serif_Display({
   subsets: ["latin"],
-  variable: "--font-playfair",
+  weight: "400",
+  style: ["normal", "italic"],
+  variable: "--font-heading",
   display: "swap",
 });
 
-const jakarta = Plus_Jakarta_Sans({
+const bodyFont = DM_Sans({
   subsets: ["latin"],
-  variable: "--font-jakarta",
+  variable: "--font-body",
   display: "swap",
 });
 
@@ -53,8 +55,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${playfair.variable} ${jakarta.variable}`}>
-      <body>{children}</body>
+    <html
+      lang="en"
+      className={`${headingFont.variable} ${bodyFont.variable}`}
+      suppressHydrationWarning /* browser extensions add attributes here before React loads */
+    >
+      <body suppressHydrationWarning>{children}</body>
     </html>
   );
 }

@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Tablets held upright: tall screens that are neither phones nor laptops */
+@custom-variant tablet (@media (min-width: 40rem) and (max-width: 79.99rem) and (orientation: portrait));
+
 @theme inline {
   --color-mint: #7ec8b5;
   --color-mint-dark: #5eb39e;
@@ -13,8 +16,10 @@
   --color-charcoal: #2d2d2d;
   --color-gray: #666666;
   --color-gray-light: #999999;
-  --font-serif: var(--font-playfair);
-  --font-sans: var(--font-jakarta);
+  --font-serif: var(--font-heading), Georgia, serif;
+  --font-sans: var(--font-body), system-ui, sans-serif;
+  /* Light text was too thin to read comfortably at small sizes */
+  --font-weight-light: 400;
 }
 
 @layer base {
@@ -27,7 +32,7 @@
   body {
     background-color: #ffffff;
     color: #2d2d2d;
-    font-family: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+    font-family: var(--font-body), system-ui, -apple-system, sans-serif;
     overflow-x: hidden;
     -webkit-font-smoothing: antialiased;
     -ms-overflow-style: none; /* IE and Edge */
@@ -35,7 +40,12 @@
   }
 
   h1, h2, h3, h4, h5, h6 {
-    font-family: var(--font-playfair), Georgia, serif;
+    font-family: var(--font-heading), Georgia, serif;
+  }
+
+  /* DM Serif Display is drawn bold in its single weight: never let the browser thicken it */
+  h1, h2, h3, h4, h5, h6, .font-serif {
+    font-synthesis: none;
   }
 
   ::selection {
@@ -76,4 +86,37 @@
 
 .animate-fade-in-up {
   animation: fadeInUp 0.7s ease-out forwards;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.35s ease-out;
+}
+
+@keyframes sheetIn {
+  from {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+
+@utility animate-sheet-in {
+  animation: sheetIn 0.3s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
